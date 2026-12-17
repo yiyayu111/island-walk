@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>島嶼微步 · 台灣一日散步地圖</title>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KWZBRNPD"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <style>
+    /* ==========================================================================
+       1. 設計系統與色彩變數（Design Tokens）
+       ========================================================================== */
+    :root {
+      --bg-paper: #F8F6F1;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #EFECE4;
+      --primary: #2D5A4C;
+      --primary-light: #E7EFEA;
+      --primary-hover: #23473C;
+      --accent: #E07A5F;
+      --accent-light: #FCECE7;
+      --ink-dark: #1F2421;
+      --ink-muted: #646E68;
+      --border-soft: #E3DFD5;
+      --shadow-phone: 0 24px 60px rgba(31, 36, 33, 0.14);
+      --shadow-card: 0 6px 20px rgba(31, 36, 33, 0.05);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --radius-pill: 999px;
+      --transition-fast: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      --transition-smooth: 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background-color: #EAE6DC;
+      color: var(--ink-dark);
+      line-height: 1.6;
+    }
+
+    /* 桌機置中模擬 390x844 手機視窗，手機滿版自適應 */
+    .stage-wrapper {
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    @media (min-width: 640px) {
+      .stage-wrapper {
+        padding: 24px 16px;
+      }
+    }
+
+    .mobile-frame {
+      width: 100%;
+      max-width: 390px;
+      min-height: 100dvh;
+      background-color: var(--bg-paper);
+      position: relative;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 640px) {
+      .mobile-frame {
+        height: 844px;
+        min-height: 844px;
+        border-radius: 38px;
+        box-shadow: var(--shadow-phone);
+        border: 8px solid #242926;
+        overflow: hidden;
+      }
+    }
+
+    /* 頂部狀態列提示（僅供原型展示質感） */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(248, 246, 241, 0.92);
+      backdrop-filter: blur(10px);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(227, 223, 213, 0.65);
+    }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .top-action-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .top-action-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* 主內容滾動區 */
+    .scroll-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 20px 36px;
+      scroll-behavior: smooth;
+    }
+
+    .scroll-container::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .scroll-container::-webkit-scrollbar-thumb {
+      background: rgba(100, 110, 104, 0.25);
+      border-radius: 999px;
+    }
+
+    /* 畫面切換動畫 */
+    .screen {
+      display: none;
+      animation: fadeSlideIn var(--transition-smooth) both;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ==========================================================================
+       2. 首頁樣式（Landing Screen）
+       ========================================================================== */
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      letter-spacing: 0.03em;
+    }
+
+    .hero-title {
+      font-size: 36px;
+      line-height: 1.2;
+      font-weight: 800;
+      color: var(--ink-dark);
+      margin-top: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .hero-subtitle {
+      font-size: 15px;
+      color: var(--ink-muted);
+      margin-top: 10px;
+      line-height: 1.65;
+    }
+
+    .illustration-box {
+      margin: 20px 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .illustration-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: var(--radius-md);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px 20px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(45, 90, 76, 0.22);
+      transition: var(--transition-fast);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 13px 18px;
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      color: var(--ink-dark);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: var(--transition-fast);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .quick-jump {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px dashed var(--border-soft);
+    }
+
+    .quick-jump-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .quick-pill-btn {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-soft);
+      background: var(--bg-card);
+      color: var(--ink-dark);
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .quick-pill-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-light);
+    }
+
+    /* ==========================================================================
+       3. 互動測驗樣式（Quiz Flow）
+       ========================================================================== */
+    .progress-header {
+      margin-bottom: 18px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 33%;
+      background: linear-gradient(90deg, var(--primary), #3E7B68);
+      border-radius: var(--radius-pill);
+      transition: width 0.35s ease;
+    }
+
+    .question-title {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--ink-dark);
+      margin-bottom: 6px;
+    }
+
+    .question-hint {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-bottom: 18px;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .option-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      box-shadow: var(--shadow-card);
+    }
+
+    .option-card:hover {
+      border-color: rgba(45, 90, 76, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .option-card.selected {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      box-shadow: 0 6px 16px rgba(45, 90, 76, 0.12);
+    }
+
+    .option-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .option-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      color: var(--ink-dark);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: var(--transition-fast);
+    }
+
+    .option-card.selected .option-badge {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .option-text {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      line-height: 1.35;
+    }
+
+    .option-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .option-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: transparent;
+      flex-shrink: 0;
+      transition: var(--transition-fast);
+    }
+
+    .option-card.selected .option-check {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .quiz-nav {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-back {
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-soft);
+      background: var(--bg-card);
+      color: var(--ink-muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .btn-back:hover {
+      color: var(--ink-dark);
+      border-color: var(--ink-muted);
+    }
+
+    /* ==========================================================================
+       4. 結果路線頁樣式（Result Screen）
+       ========================================================================== */
+    .result-hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 18px;
+    }
+
+    .result-persona-pill {
+      display: inline-block;
+      background: var(--accent-light);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 8px;
+    }
+
+    .result-route-title {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--ink-dark);
+      line-height: 1.35;
+    }
+
+    .result-route-sub {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 3px;
+    }
+
+    .result-summary {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    .section-heading {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink-dark);
+      margin: 22px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+    }
+
+    /* 時間軸景點卡片 */
+    .timeline-list {
+      position: relative;
+      padding-left: 18px;
+      border-left: 2px dashed var(--primary);
+      margin-left: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .timeline-item {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .timeline-item::before {
+      content: "";
+      position: absolute;
+      left: -24px;
+      top: 18px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg-paper);
+    }
+
+    .timeline-time {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 5px;
+    }
+
+    .timeline-spot {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink-dark);
+    }
+
+    .timeline-desc {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+      line-height: 1.5;
+    }
+
+    /* 在地小科普摺疊卡（Accordion） */
+    .accordion-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .accordion-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 14px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .accordion-title-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .bulb-icon {
+      font-size: 16px;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+
+    .accordion-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      line-height: 1.45;
+    }
+
+    .accordion-chevron {
+      font-size: 12px;
+      color: var(--ink-muted);
+      transition: transform var(--transition-fast);
+      flex-shrink: 0;
+    }
+
+    .accordion-card.open .accordion-chevron {
+      transform: rotate(180deg);
+      color: var(--primary);
+    }
+
+    .accordion-panel {
+      display: none;
+      padding: 0 15px 14px 38px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.65;
+      border-top: 1px solid rgba(227, 223, 213, 0.5);
+      padding-top: 10px;
+    }
+
+    .accordion-card.open .accordion-panel {
+      display: block;
+      animation: fadeSlideIn 0.2s ease;
+    }
+
+    /* 旅人私房補充牆 */
+    .traveler-wall {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .traveler-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .traveler-card.new-item {
+      border-color: var(--primary);
+      background: #F4F9F6;
+    }
+
+    .traveler-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .traveler-name {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ink-dark);
+    }
+
+    .traveler-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-light);
+      color: var(--accent);
+    }
+
+    .traveler-content {
+      font-size: 13.5px;
+      color: var(--ink-dark);
+      line-height: 1.55;
+    }
+
+    .result-footer-actions {
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       5. 底部抽屜式投稿表單（Bottom-Sheet Modal）與提示 Toast
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 36, 33, 0.48);
+      backdrop-filter: blur(2px);
+      z-index: 40;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeInBg 0.2s ease;
+    }
+
+    @keyframes fadeInBg {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      max-width: 390px;
+      background: var(--bg-paper);
+      border-radius: 24px 24px 0 0;
+      padding: 14px 20px 28px;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+      animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+
+    @media (min-width: 640px) {
+      .bottom-sheet {
+        border-radius: 24px;
+        margin-bottom: 24px;
+      }
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: #CFC9BC;
+      margin: 0 auto 14px;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .sheet-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink-dark);
+    }
+
+    .sheet-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-card);
+      color: var(--ink-muted);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      margin-bottom: 6px;
+    }
+
+    .form-input, .form-textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-soft);
+      background: var(--bg-card);
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--ink-dark);
+      transition: var(--transition-fast);
+    }
+
+    .form-input:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .form-textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    .tag-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag-choice {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--border-soft);
+      background: var(--bg-card);
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .tag-choice.active {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .form-error {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 10px;
+      min-height: 18px;
+    }
+
+    /* 提示訊息 Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink-dark);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrapper">
+    <main class="mobile-frame" aria-label="島嶼微步手機版互動原型">
+      <!-- 頂部導覽列 -->
+      <header class="top-bar">
+        <div class="brand-mini" onclick="goToHome()" title="回到首頁">
+          <span class="brand-dot"></span>
+          <span>島嶼微步</span>
+        </div>
+        <button type="button" class="top-action-btn" id="topActionBtn" onclick="handleTopAction()">
+          快速看路線
+        </button>
+      </header>
+
+      <!-- 可滾動內容區 -->
+      <div class="scroll-container" id="scrollContainer">
+        <!-- ====================================================================
+             1. 首頁（Landing Screen）
+             ==================================================================== -->
+        <section class="screen active" id="screen-home">
+          <span class="tag-pill">台灣小眾一日散步提案</span>
+          <h1 class="hero-title">島嶼微步</h1>
+          <p class="hero-subtitle">用 3 個問題，找到今天最適合你的台灣散步路線，顺便帶走在地冷知識與旅人私房點。</p>
+
+          <!-- 自製內嵌 SVG 插畫：山海與老街散步意象 -->
+          <div class="illustration-box">
+            <svg viewBox="0 0 330 185" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="台灣山海與巷弄散步插畫">
+              <!-- 天空與暖陽 -->
+              <rect width="330" height="185" rx="14" fill="#F2EFE7" />
+              <circle cx="268" cy="46" r="22" fill="#FCECE7" />
+              <circle cx="268" cy="46" r="14" fill="#E07A5F" />
+
+              <!-- 遠山 -->
+              <path d="M0 112 L72 64 L138 112 Z" fill="#C7D8D1" />
+              <path d="M92 112 L176 52 L255 112 Z" fill="#A5C0B6" />
+
+              <!-- 海面 -->
+              <rect x="0" y="110" width="330" height="24" fill="#DCEBE6" />
+              <path d="M18 122 Q30 118 42 122 T66 122" stroke="#2D5A4C" stroke-width="1.5" stroke-linecap="round" opacity="0.5" />
+              <path d="M210 124 Q224 120 238 124 T266 124" stroke="#2D5A4C" stroke-width="1.5" stroke-linecap="round" opacity="0.5" />
+
+              <!-- 散步小徑與草地 -->
+              <rect x="0" y="132" width="330" height="53" fill="#E7EFEA" />
+              <path d="M40 185 C65 158, 130 152, 165 144 C205 135, 255 148, 295 185 Z" fill="#FFFFFF" />
+              <path d="M52 185 C76 162, 134 155, 166 147 C202 139, 248 151, 282 185" stroke="#2D5A4C" stroke-width="2" stroke-dasharray="5 5" />
+
+              <!-- 老屋與小樹 -->
+              <rect x="44" y="96" width="34" height="36" rx="4" fill="#FFFFFF" stroke="#2D5A4C" stroke-width="1.8" />
+              <path d="M40 98 L61 82 L82 98 Z" fill="#E07A5F" />
+              <rect x="56" y="112" width="10" height="20" rx="2" fill="#EFECE4" />
+
+              <circle cx="102" cy="116" r="13" fill="#2D5A4C" opacity="0.85" />
+              <rect x="100.5" y="125" width="3" height="10" fill="#2D5A4C" />
+
+              <!-- 散步旅人 -->
+              <circle cx="174" cy="118" r="6" fill="#1F2421" />
+              <path d="M174 124 L172 140 L167 151 M172 140 L178 151 M173 129 L166 135 M174 129 L181 134" stroke="#1F2421" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              <!-- 隨身小背包 -->
+              <rect x="176" y="126" width="6" height="9" rx="2" fill="#E07A5F" />
+            </svg>
+          </div>
+
+          <button type="button" class="btn-primary" onclick="startQuiz()">
+            <span>開始散步測驗</span>
+            <span aria-hidden="true">→</span>
+          </button>
+
+          <!-- 快速跳轉路線區（方便老師/同學直接測試 4 條路線） -->
+          <div class="quick-jump">
+            <div class="quick-jump-label">想直接看看四條路線？點選快速前往：</div>
+            <div class="quick-pills">
+              <button type="button" class="quick-pill-btn" onclick="showResult('taipei')">台北・大稻埕</button>
+              <button type="button" class="quick-pill-btn" onclick="showResult('tainan')">台南・中西區</button>
+              <button type="button" class="quick-pill-btn" onclick="showResult('pingxi')">新北・平溪線</button>
+              <button type="button" class="quick-pill-btn" onclick="showResult('hualien')">花蓮・七星潭新城</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             2. 互動測驗頁（Quiz Screen）
+             ==================================================================== -->
+        <section class="screen" id="screen-quiz">
+          <div class="progress-header">
+            <div class="progress-meta">
+              <span id="stepLabel">第 1 / 3 題</span>
+              <span id="percentLabel">33%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progressFill" style="width: 33%;"></div>
+            </div>
+          </div>
+
+          <h2 class="question-title" id="questionTitle">今天想用什麼方式移動？</h2>
+          <p class="question-hint" id="questionHint">選一個最貼近你今天狀態的選項</p>
+
+          <div class="options-list" id="optionsList"></div>
+
+          <div class="quiz-nav">
+            <button type="button" class="btn-back" id="prevStepBtn" onclick="prevQuestion()">上一步</button>
+            <button type="button" class="btn-primary" id="nextStepBtn" onclick="nextQuestion()" disabled>
+              <span id="nextBtnText">下一題</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             3. 結果路線頁（Result Screen）
+             ==================================================================== -->
+        <section class="screen" id="screen-result">
+          <div class="result-hero">
+            <span class="result-persona-pill" id="resultPersona">老城文史漫遊者</span>
+            <h2 class="result-route-title" id="resultTitle">【台北・大稻埕】</h2>
+            <div class="result-route-sub" id="resultSubtitle">老城時光膠囊漫步</div>
+            <p class="result-summary" id="resultSummary"></p>
+          </div>
+
+          <!-- 一日散步時間軸 -->
+          <div class="section-heading">
+            <span>一日散步時間軸</span>
+            <span class="section-tag">慢步推薦</span>
+          </div>
+          <div class="timeline-list" id="timelineList"></div>
+
+          <!-- 在地小科普 -->
+          <div class="section-heading">
+            <span>在地小科普 Tips</span>
+            <span class="section-tag">點開看故事</span>
+          </div>
+          <div class="accordion-list" id="accordionList"></div>
+
+          <!-- 旅人私房補充牆 -->
+          <div class="section-heading">
+            <span>旅人私房補充牆</span>
+            <span class="section-tag" id="travelerCountTag">2 則分享</span>
+          </div>
+          <div class="traveler-wall" id="travelerWall"></div>
+
+          <button type="button" class="btn-secondary" onclick="openContributeModal()">
+            <span>＋ 補充私房景點／小提醒</span>
+          </button>
+
+          <div class="result-footer-actions">
+            <button type="button" class="btn-primary" onclick="startQuiz()">
+              <span>重新測驗</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==========================================================================
+       4. 底部抽屜式投稿表單（Bottom-Sheet Modal）
+       ========================================================================== -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="bottom-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="sheet-title" id="sheetTitle">補充私房景點／小提醒</h3>
+        <button type="button" class="sheet-close" onclick="closeContributeModal()" aria-label="關閉視窗">✕</button>
+      </div>
+
+      <form id="contributeForm" onsubmit="submitContribution(event)">
+        <div class="form-group">
+          <label class="form-label" for="nicknameInput">你的暱稱</label>
+          <input
+            type="text"
+            id="nicknameInput"
+            class="form-input"
+            placeholder="例如：阿佑、小晴、愛散步的貓"
+            maxlength="20"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="spotTipInput">私房景點或小提醒</label>
+          <textarea
+            id="spotTipInput"
+            class="form-textarea"
+            placeholder="分享一個順路小店、拍照角度或時間提醒..."
+            maxlength="140"
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">氛圍標籤</label>
+          <div class="tag-selector" id="tagSelector">
+            <button type="button" class="tag-choice active" data-tag="私房轉角">私房轉角</button>
+            <button type="button" class="tag-choice" data-tag="在地小吃">在地小吃</button>
+            <button type="button" class="tag-choice" data-tag="拍照秘境">拍照秘境</button>
+            <button type="button" class="tag-choice" data-tag="避雷提醒">避雷提醒</button>
+          </div>
+        </div>
+
+        <div class="form-error" id="formError"></div>
+
+        <button type="submit" class="btn-primary">送出到旅人補充牆</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 提示 Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ========================================================================
+       5. 測驗題目與四條台灣一日散步路線資料
+       ======================================================================== */
+    const QUIZ_QUESTIONS = [
+      {
+        step: 1,
+        percent: 33,
+        title: "今天想用什麼方式移動？",
+        hint: "挑選你最想體驗的移動節奏",
+        options: [
+          { key: "A", label: "雙腳萬歲＋捷運／公車", sub: "都市巷弄", routeHint: "urban" },
+          { key: "B", label: "單車慢騎＋海風吹拂", sub: "濱海自然", routeHint: "coast" },
+          { key: "C", label: "火車晃蕩＋山城階梯", sub: "懷舊鐵道", routeHint: "rail" }
+        ]
+      },
+      {
+        step: 2,
+        percent: 66,
+        title: "現在最需要哪種充電氛圍？",
+        hint: "告訴我們今天想讓心停留在哪裡",
+        options: [
+          { key: "A", label: "老屋咖啡香、設計小店與歷史感", sub: "人文底蘊", routeHint: "heritage" },
+          { key: "B", label: "一望無際的藍、漁港小吃與放空感", sub: "海景療癒", routeHint: "coast" },
+          { key: "C", label: "綠意樹蔭、老街古蹟與慢步調", sub: "山林慢活", routeHint: "rail" }
+        ]
+      },
+      {
+        step: 3,
+        percent: 100,
+        title: "同行夥伴是誰？",
+        hint: "不同旅伴會帶出不一樣的散步風景",
+        options: [
+          { key: "A", label: "獨自一人，想隨時停下來發呆", sub: "自在獨行", routeHint: "solo" },
+          { key: "B", label: "三五好友，邊走邊拍邊吃小吃", sub: "熱鬧同行", routeHint: "friends" }
+        ]
+      }
+    ];
+
+    const ROUTES_DATA = {
+      taipei: {
+        id: "taipei",
+        persona: "老城文史漫遊者",
+        title: "【台北・大稻埕】",
+        subtitle: "老城時光膠囊漫步",
+        summary: "從北門出發走進紅磚街屋與南北貨香氣，午後喝杯老屋咖啡，傍晚在河岸吹風看夕陽。",
+        timeline: [
+          { time: "09:30", spot: "北門站出發", desc: "從百年城門起步，感受台北舊城與現代天際線的交會。" },
+          { time: "10:30", spot: "迪化街紅磚街屋與南北貨選物", desc: "逛逛傳統乾貨行、花布店與風格選物小舖，細看立面細節。" },
+          { time: "12:30", spot: "永樂市場周邊老味道", desc: "品嚐油飯、旗魚米粉或碗粿，補充上午步行的能量。" },
+          { time: "14:30", spot: "霞海城隍廟與老屋咖啡", desc: "參拜祈福後，鑽進巷弄找一間老宅咖啡館坐下來歇腳。" },
+          { time: "17:00", spot: "大稻埕碼頭看夕陽", desc: "沿著淡水河畔散步，在微風與餘暉中替一天畫下句點。" }
+        ],
+        tips: [
+          {
+            title: "為什麼迪化街房子都「窄窄長長」？",
+            content: "清代與日治時期曾按「店面寬度」課稅，因此商人把臨街門面蓋得窄、往屋後蓋得很深，形成「三進式街屋」，中間留有天井引入光線與空氣對流。"
+          },
+          {
+            title: "夕陽與河岸散步提醒",
+            content: "傍晚河堤邊風勢較涼，建議帶一件薄外套；若想拍到河面反光，可提早 20 分鐘抵達碼頭岸邊卡位。"
+          }
+        ],
+        travelers: [
+          { name: "小美", tag: "在地小吃", content: "迪化街巷子裡的古早味杏仁茶搭油條超對味，早上喝很順口！" },
+          { name: "阿ken", tag: "拍照秘境", content: "下午四點半光線斜照在紅磚牆上最有味道，記得抬頭看山牆裝飾。" }
+        ]
+      },
+      tainan: {
+        id: "tainan",
+        persona: "巷弄美食尋寶家",
+        title: "【台南・中西區】",
+        subtitle: "巷弄廟宇與老屋尋寶",
+        summary: "穿梭在曲折巷弄與百年廟宇之間，用味蕾與腳步收集台南獨有的生活溫度與老屋驚喜。",
+        timeline: [
+          { time: "09:30", spot: "台南美術館 2 館周邊起步", desc: "從純白幾何建築與綠意廣場出發，展開慢節奏的一天。" },
+          { time: "11:00", spot: "國華街與友愛街小吃巡禮", desc: "走進熱鬧街區，來一碗牛肉湯、鍋燒意麵或涼爽飲品。" },
+          { time: "13:30", spot: "蝸牛巷尋找文學與裝置驚喜", desc: "放慢腳步走進小巷，留意牆角與轉彎處的微型裝置與詩句。" },
+          { time: "15:30", spot: "神農街老屋與選品小店", desc: "探訪保存老街風貌的木造宅邸與手作工作室，感受靜謐氛圍。" },
+          { time: "17:30", spot: "傍晚散步收尾", desc: "燈籠漸亮時沿著老街慢走，挑選伴手禮或找間甜湯店收尾。" }
+        ],
+        tips: [
+          {
+            title: "台南巷子為什麼這麼容易迷路？",
+            content: "許多巷弄源自清代歷史街區與防禦性巷道設計，刻意彎曲狹窄，過去能防盜與阻擋強風沙，如今則變成充滿驚喜的步行迷宮。"
+          },
+          {
+            title: "在地用餐時間小提醒",
+            content: "不少台南小吃與老店「賣完就收」或中午過後休息，建議把熱門小吃排在較早時段，留彈性給午後巷弄。"
+          }
+        ],
+        travelers: [
+          { name: "晴子", tag: "私房轉角", content: "蝸牛巷裡有很多小指標，慢慢走不要趕路，每個轉角都像彩蛋。" },
+          { name: "大雄", tag: "避雷提醒", content: "中午日照強，建議戴帽子或陽傘，累了就進騎樓或咖啡店吹冷氣。" }
+        ]
+      },
+      pingxi: {
+        id: "pingxi",
+        persona: "山城鐵道旅人",
+        title: "【新北・瑞芳平溪線】",
+        subtitle: "山城鐵道與礦業記憶",
+        summary: "搭上緩緩行駛的山間支線火車，沿著溪谷與舊礦業遺跡走訪山城，聽火車聲與山林呼吸。",
+        timeline: [
+          { time: "09:00", spot: "瑞芳站搭平溪線出發", desc: "買好車票搭上支線列車，看著窗外景致從市鎮轉為青山。" },
+          { time: "10:00", spot: "猴硐貓村與運煤橋", desc: "走過昔日運送煤礦的橋樑，在山坡聚落裡與貓咪相遇。" },
+          { time: "12:30", spot: "十分老街與鐵道旁午餐", desc: "感受鐵道與老街緊鄰的獨特景觀，享用在地熱炒或小吃。" },
+          { time: "15:00", spot: "菁桐日式木造車站與礦業故事", desc: "來到支線終點站，在木造站體與山城老街裡沉淀心情。" }
+        ],
+        tips: [
+          {
+            title: "平溪線鐵道為什麼離民宅這麼近？",
+            content: "平溪線最早是日治時期為了運送煤礦興建的「運煤專用鐵道」，後來沿線聚落發展，才形成火車幾乎貼著家門口經過的奇景。"
+          },
+          {
+            title: "火車班次與停留節奏提醒",
+            content: "平溪線班次間隔較長，出發前先確認時刻表並抓好各站停留時間，就能從容搭車不必匆忙趕路。"
+          }
+        ],
+        travelers: [
+          { name: "小魚", tag: "拍照秘境", content: "菁桐車站附近的木造建築與山景很適合慢拍，建議留多一點時間發呆。" },
+          { name: "阿哲", tag: "避雷提醒", content: "山區天氣變化快，隨身放把折疊傘會安心很多！" }
+        ]
+      },
+      hualien: {
+        id: "hualien",
+        persona: "太平洋風旅人",
+        title: "【花蓮・七星潭至新城】",
+        subtitle: "太平洋海風單車行",
+        summary: "在太平洋的蔚藍與海風陪伴下，騎單車串聯新城老街與礫石海灣，把日常煩惱交給浪花。",
+        timeline: [
+          { time: "09:30", spot: "新城老街（佳興冰果室、練習曲書店）", desc: "從充滿故事的新城小鎮出發，喝杯檸檬汁並走進老屋書店翻翻書。" },
+          { time: "11:30", spot: "曼波海灘與海岸步道", desc: "迎著太平洋海風散步，眺望遼闊海景與海岸線輪廓。" },
+          { time: "14:00", spot: "兩潭自行車道慢騎", desc: "順著自行車道騎行，在海天之間享受不受汽車干擾的騎乘節奏。" },
+          { time: "16:00", spot: "七星潭礫石海灣聽浪", desc: "坐在岸邊聽海浪拍打礫石的清脆聲響，讓思緒徹底放空。" }
+        ],
+        tips: [
+          {
+            title: "七星潭為什麼沒有「潭」，也不是沙灘？",
+            content: "這裡原本有零星湖泊，日治時期興建機場時填平了舊潭但保留地名；而海灘圓潤的礫石多為花蓮溪沖刷的變質岩，經海浪長年打磨而成。提醒大家：海邊石頭不能帶走喔！"
+          },
+          {
+            title: "海風與防曬提醒",
+            content: "東海岸日照強、海風也大，防曬乳、墨鏡與防風外套都要備齊，騎車時也要留意周邊行人與路況。"
+          }
+        ],
+        travelers: [
+          { name: "米果", tag: "在地小吃", content: "新城老街的檸檬汁酸甜解渴，騎車前來一杯很過癮！" },
+          { name: "海鷗", tag: "避雷提醒", content: "七星潭海浪有時較大，靠近岸邊看浪一定要注意安全、遵守警示。" }
+        ]
+      }
+    };
+
+    /* ========================================================================
+       6. 應用程式狀態（State）
+       ======================================================================== */
+    const state = {
+      currentScreen: "home",
+      questionIndex: 0,
+      answers: [null, null, null], // 儲存每題選擇的 option 物件
+      activeRouteId: "taipei",
+      selectedTag: "私房轉角"
+    };
+
+    /* ========================================================================
+       7. 畫面切換與導覽控制
+       ======================================================================== */
+    function switchScreen(screenId) {
+      state.currentScreen = screenId;
+      document.querySelectorAll(".screen").forEach((el) => {
+        el.classList.remove("active");
+      });
+      const target = document.getElementById(`screen-${screenId}`);
+      if (target) {
+        target.classList.add("active");
+      }
+      document.getElementById("scrollContainer").scrollTop = 0;
+
+      const topBtn = document.getElementById("topActionBtn");
+      if (screenId === "home") {
+        topBtn.textContent = "快速看路線";
+      } else if (screenId === "quiz") {
+        topBtn.textContent = "回首頁";
+      } else {
+        topBtn.textContent = "重新測驗";
+      }
+    }
+
+    function handleTopAction() {
+      if (state.currentScreen === "home") {
+        showResult("taipei");
+      } else if (state.currentScreen === "quiz") {
+        goToHome();
+      } else {
+        startQuiz();
+      }
+    }
+
+    function goToHome() {
+      switchScreen("home");
+    }
+
+    /* ========================================================================
+       8. 測驗流程邏輯（Quiz Flow）
+       ======================================================================== */
+    function startQuiz() {
+      state.questionIndex = 0;
+      state.answers = [null, null, null];
+      renderQuestion();
+      switchScreen("quiz");
+    }
+
+    function renderQuestion() {
+      const q = QUIZ_QUESTIONS[state.questionIndex];
+      const currentAnswer = state.answers[state.questionIndex];
+
+      document.getElementById("stepLabel").textContent = `第 ${q.step} / 3 題`;
+      document.getElementById("percentLabel").textContent = `${q.percent}%`;
+      document.getElementById("progressFill").style.width = `${q.percent}%`;
+      document.getElementById("questionTitle").textContent = q.title;
+      document.getElementById("questionHint").textContent = q.hint;
+
+      const optionsList = document.getElementById("optionsList");
+      optionsList.innerHTML = "";
+
+      q.options.forEach((opt) => {
+        const isSelected = currentAnswer && currentAnswer.key === opt.key;
+        const card = document.createElement("div");
+        card.className = `option-card ${isSelected ? "selected" : ""}`;
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        card.innerHTML = `
+          <div class="option-main">
+            <span class="option-badge">${opt.key}</span>
+            <div>
+              <div class="option-text">${opt.label}</div>
+              <div class="option-sub">${opt.sub}</div>
+            </div>
+          </div>
+          <span class="option-check" aria-hidden="true">✓</span>
+        `;
+
+        const selectHandler = () => {
+          state.answers[state.questionIndex] = opt;
+          renderQuestion();
+          updateQuizButtons();
+        };
+
+        card.addEventListener("click", selectHandler);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectHandler();
+          }
+        });
+
+        optionsList.appendChild(card);
+      });
+
+      const prevBtn = document.getElementById("prevStepBtn");
+      prevBtn.textContent = state.questionIndex === 0 ? "回首頁" : "上一步";
+
+      const nextBtnText = document.getElementById("nextBtnText");
+      nextBtnText.textContent = state.questionIndex === QUIZ_QUESTIONS.length - 1 ? "查看散步路線" : "下一題";
+
+      updateQuizButtons();
+    }
+
+    function updateQuizButtons() {
+      const nextBtn = document.getElementById("nextStepBtn");
+      nextBtn.disabled = !state.answers[state.questionIndex];
+    }
+
+    function prevQuestion() {
+      if (state.questionIndex === 0) {
+        goToHome();
+      } else {
+        state.questionIndex -= 1;
+        renderQuestion();
+      }
+    }
+
+    function nextQuestion() {
+      if (!state.answers[state.questionIndex]) return;
+
+      if (state.questionIndex < QUIZ_QUESTIONS.length - 1) {
+        state.questionIndex += 1;
+        renderQuestion();
+      } else {
+        const matchedRouteId = computeRouteFromAnswers(state.answers);
+        showResult(matchedRouteId);
+      }
+    }
+
+    /**
+     * 根據 3 題作答結果配對 4 條台灣散步路線：
+     * - 單車/海景偏好 ->花蓮七星潭新城 (hualien)
+     * - 火車/山城/慢活偏好 -> 新北平溪線 (pingxi)
+     * - 都市/老屋/熱鬧吃小吃 -> 台南中西區 (tainan)
+     * - 其餘老城/獨行或文史偏好 -> 台北大稻埕 (taipei)
+     */
+    function computeRouteFromAnswers(answers) {
+      const [q1, q2, q3] = answers;
+      if (q1.routeHint === "coast" || q2.routeHint === "coast") {
+        return "hualien";
+      }
+      if (q1.routeHint === "rail" || q2.routeHint === "rail") {
+        return "pingxi";
+      }
+      if (q3.routeHint === "friends" && q2.routeHint === "heritage") {
+        return "tainan";
+      }
+      if (q1.routeHint === "urban" && q3.routeHint === "friends") {
+        return "tainan";
+      }
+      return "taipei";
+    }
+
+    /* ========================================================================
+       9. 結果頁渲染（時間軸、科普摺疊卡、旅人補充牆）
+       ======================================================================== */
+    function showResult(routeId) {
+      const route = ROUTES_DATA[routeId] || ROUTES_DATA.taipei;
+      state.activeRouteId = route.id;
+
+      document.getElementById("resultPersona").textContent = `今日散步提案・${route.persona}`;
+      document.getElementById("resultTitle").textContent = route.title;
+      document.getElementById("resultSubtitle").textContent = route.subtitle;
+      document.getElementById("resultSummary").textContent = route.summary;
+
+      // 渲染時間軸
+      const timelineList = document.getElementById("timelineList");
+      timelineList.innerHTML = route.timeline
+        .map(
+          (item) => `
+          <div class="timeline-item">
+            <span class="timeline-time">${item.time}</span>
+            <div class="timeline-spot">${item.spot}</div>
+            <p class="timeline-desc">${item.desc}</p>
+          </div>
+        `
+        )
+        .join("");
+
+      // 渲染在地小科普摺疊卡
+      const accordionList = document.getElementById("accordionList");
+      accordionList.innerHTML = route.tips
+        .map(
+          (tip, idx) => `
+          <div class="accordion-card ${idx === 0 ? "open" : ""}">
+            <button type="button" class="accordion-trigger" onclick="toggleAccordion(this)" aria-expanded="${idx === 0}">
+              <div class="accordion-title-wrap">
+                <span class="bulb-icon" aria-hidden="true">💡</span>
+                <span class="accordion-title">${tip.title}</span>
+              </div>
+              <span class="accordion-chevron" aria-hidden="true">▼</span>
+            </button>
+            <div class="accordion-panel">${tip.content}</div>
+          </div>
+        `
+        )
+        .join("");
+
+      renderTravelerWall();
+      switchScreen("result");
+    }
+
+    function toggleAccordion(triggerBtn) {
+      const card = triggerBtn.closest(".accordion-card");
+      const isOpen = card.classList.toggle("open");
+      triggerBtn.setAttribute("aria-expanded", String(isOpen));
+    }
+
+    function renderTravelerWall() {
+      const route = ROUTES_DATA[state.activeRouteId];
+      const wall = document.getElementById("travelerWall");
+      const countTag = document.getElementById("travelerCountTag");
+
+      countTag.textContent = `${route.travelers.length} 則分享`;
+
+      wall.innerHTML = route.travelers
+        .map(
+          (item) => `
+          <div class="traveler-card ${item.isNew ? "new-item" : ""}">
+            <div class="traveler-top">
+              <span class="traveler-name">${escapeHtml(item.name)}</span>
+              <span class="traveler-tag">${escapeHtml(item.tag)}</span>
+            </div>
+            <p class="traveler-content">${escapeHtml(item.content)}</p>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    /* ========================================================================
+       10. 旅人私房補充 Modal 與表單提交
+       ======================================================================== */
+    function openContributeModal() {
+      document.getElementById("formError").textContent = "";
+      document.getElementById("modalBackdrop").classList.add("open");
+      setTimeout(() => {
+        document.getElementById("nicknameInput").focus();
+      }, 120);
+    }
+
+    function closeContributeModal() {
+      document.getElementById("modalBackdrop").classList.remove("open");
+    }
+
+    // 點擊背景遮罩關閉抽屜
+    document.getElementById("modalBackdrop").addEventListener("click", closeContributeModal);
+
+    // 氛圍標籤選擇
+    document.querySelectorAll(".tag-choice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tag-choice").forEach((el) => el.classList.remove("active"));
+        btn.classList.add("active");
+        state.selectedTag = btn.dataset.tag;
+      });
+    });
+
+    function submitContribution(event) {
+      event.preventDefault();
+      const nicknameEl = document.getElementById("nicknameInput");
+      const contentEl = document.getElementById("spotTipInput");
+      const errorEl = document.getElementById("formError");
+
+      const nickname = nicknameEl.value.trim();
+      const content = contentEl.value.trim();
+
+      if (!nickname) {
+        errorEl.textContent = "請先填寫你的暱稱喔！";
+        nicknameEl.focus();
+        return;
+      }
+      if (!content) {
+        errorEl.textContent = "請輸入想分享的私房景點或小提醒。";
+        contentEl.focus();
+        return;
+      }
+
+      const route = ROUTES_DATA[state.activeRouteId];
+      route.travelers.unshift({
+        name: nickname,
+        tag: state.selectedTag,
+        content: content,
+        isNew: true
+      });
+
+      renderTravelerWall();
+      nicknameEl.value = "";
+      contentEl.value = "";
+      errorEl.textContent = "";
+      closeContributeModal();
+      showToast("已加入旅人私房補充牆！");
+    }
+
+    /* ========================================================================
+       11. 工具函式（Toast 與安全跳脫）
+       ======================================================================== */
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+  </script>
+</body>
+</html>
